@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JarScan</string>
+    <string name="tagline">اسکنر OCR آفلاین — متن شما، روی دستگاه شما</string>
+
+    <!-- Home -->
+    <string name="action_camera">دوربین</string>
+    <string name="action_camera_sub">عکس گرفتن از صفحه</string>
+    <string name="action_file">فایل</string>
+    <string name="action_file_sub">عکس یا PDF</string>
+    <string name="section_recent">آخرین اسکن‌ها</string>
+    <string name="see_all">همه</string>
+    <string name="empty_history">هنوز اسکنی ثبت نشده.\nیک عکس بگیرید یا فایلی انتخاب کنید تا شروع کنیم.</string>
+    <string name="languages_row_title">زبان‌های OCR</string>
+    <string name="languages_row_sub">%1$s</string>
+    <string name="settings">تنظیمات</string>
+    <string name="home_offline_badge">۱۰۰٪ آفلاین</string>
+
+    <!-- Camera -->
+    <string name="camera_hint">صفحه را داخل کادر قرار دهید</string>
+    <string name="flash_on">فلاش روشن</string>
+    <string name="flash_off">فلاش خاموش</string>
+    <string name="done">ادامه</string>
+    <string name="gallery">گالری</string>
+    <string name="pages_count">%1$d صفحه</string>
+    <string name="camera_permission_title">نیاز به دسترسی دوربین</string>
+    <string name="camera_permission_rationale">JarScan فقط برای عکاسی از اسناد از دوربین استفاده می‌کند. هیچ چیزی از دستگاه شما خارج نمی‌شود.</string>
+    <string name="grant_permission">اجازه بده</string>
+    <string name="open_settings">باز کردن تنظیمات</string>
+    <string name="camera_error">دوربین راه‌اندازی نشد</string>
+    <string name="capture_failed">ذخیره عکس ممکن نشد</string>
+
+    <!-- Review -->
+    <string name="title_review">بازبینی</string>
+    <string name="rotate_left">چرخش به چپ</string>
+    <string name="rotate_right">چرخش به راست</string>
+    <string name="filter">فیلتر</string>
+    <string name="filter_original">اصلی</string>
+    <string name="filter_enhance">بهبود</string>
+    <string name="filter_gray">خاکستری</string>
+    <string name="filter_bw">سیاه‌وسفید</string>
+    <string name="delete_page">حذف صفحه</string>
+    <string name="add_page">افزودن صفحه</string>
+    <string name="run_ocr">استخراج متن</string>
+    <string name="langs">زبان‌ها</string>
+    <string name="engine">موتور</string>
+    <string name="engine_auto">خودکار</string>
+    <string name="engine_mlkit">ML Kit</string>
+    <string name="engine_tesseract">Tesseract</string>
+    <string name="processing_page">در حال خواندن صفحه %1$d از %2$d…</string>
+    <string name="preparing">در حال آماده‌سازی…</string>
+    <string name="no_pages">حداقل یک صفحه اضافه کنید</string>
+    <string name="page_label">صفحه %1$d</string>
+
+    <!-- Result -->
+    <string name="title_result">متن استخراج‌شده</string>
+    <string name="copy">کپی</string>
+    <string name="copied">در کلیپ‌بورد کپی شد</string>
+    <string name="share">اشتراک</string>
+    <string name="save_txt">TXT</string>
+    <string name="save_docx">ورد</string>
+    <string name="saved">ذخیره شد</string>
+    <string name="save_failed">ذخیره فایل ممکن نشد</string>
+    <string name="edit_hint">متن استخراج‌شده (قبل از خروجی گرفتن می‌توانید ویرایش کنید)</string>
+    <string name="stats">%1$d کاراکتر · %2$d کلمه · %3$d خط</string>
+    <string name="meta_line">%1$s · %2$d میلی‌ثانیه · اطمینان %3$s</string>
+    <string name="confidence_na">—</string>
+    <string name="no_text">متنی در این اسکن پیدا نشد. فیلتر «بهبود» یا نور بهتر را امتحان کنید.</string>
+    <string name="share_chooser">اشتراک متن</string>
+
+    <!-- History -->
+    <string name="title_history">تاریخچه</string>
+    <string name="delete">حذف</string>
+    <string name="delete_confirm">این اسکن حذف شود؟</string>
+    <string name="scan_title_default">اسکن %1$s</string>
+    <string name="scan_meta">%1$d صفحه · %2$s</string>
+
+    <!-- Languages -->
+    <string name="title_languages">زبان‌های OCR</string>
+    <string name="status_bundled">همراه برنامه</string>
+    <string name="status_installed">نصب‌شده</string>
+    <string name="download">دانلود</string>
+    <string name="downloading">در حال دانلود… %1$d%%</string>
+    <string name="download_failed">دانلود ناموفق بود</string>
+    <string name="delete_pack">حذف</string>
+    <string name="mlkit_supported">ML Kit + Tesseract</string>
+    <string name="tesseract_only">Tesseract</string>
+    <string name="language_size">%1$s مگابایت</string>
+    <string name="languages_hint">انگلیسی، فارسی و عربی همراه برنامه هستند. بقیه‌ی زبان‌ها یک‌بار دانلود می‌شوند و بعد آفلاین کار می‌کنند.</string>
+    <string name="at_least_one_language">حداقل یک زبان انتخاب کنید</string>
+    <string name="lang_english">انگلیسی</string>
+    <string name="lang_persian">فارسی</string>
+    <string name="lang_arabic">عربی</string>
+    <string name="lang_german">آلمانی</string>
+    <string name="lang_french">فرانسوی</string>
+    <string name="lang_spanish">اسپانیایی</string>
+    <string name="lang_italian">ایتالیایی</string>
+    <string name="lang_portuguese">پرتغالی</string>
+    <string name="lang_turkish">ترکی استانبولی</string>
+    <string name="lang_russian">روسی</string>
+    <string name="lang_ukrainian">اوکراینی</string>
+    <string name="lang_polish">لهستانی</string>
+    <string name="lang_dutch">هلندی</string>
+    <string name="lang_czech">چکی</string>
+    <string name="lang_swedish">سوئدی</string>
+    <string name="lang_greek">یونانی</string>
+    <string name="lang_hebrew">عبری</string>
+    <string name="lang_hindi">هندی</string>
+    <string name="lang_thai">تایلندی</string>
+    <string name="lang_vietnamese">ویتنامی</string>
+    <string name="lang_chinese">چینی (ساده)</string>
+    <string name="lang_japanese">ژاپنی</string>
+    <string name="lang_korean">کره‌ای</string>
+
+    <!-- Settings -->
+    <string name="title_settings">تنظیمات</string>
+    <string name="theme">پوسته</string>
+    <string name="theme_system">هماهنگ با سیستم</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_dark">تاریک</string>
+    <string name="ui_language">زبان برنامه</string>
+    <string name="lang_system">هماهنگ با سیستم</string>
+    <string name="default_engine">موتور OCR</string>
+    <string name="clear_history">پاک کردن تاریخچه</string>
+    <string name="cleared">تاریخچه پاک شد</string>
+    <string name="clear_history_confirm">همه‌ی اسکن‌های ذخیره‌شده حذف شوند؟</string>
+    <string name="about">درباره</string>
+    <string name="version">نسخه %1$s</string>
+    <string name="offline_note">تشخیص متن کاملاً روی همین دستگاه انجام می‌شود. دسترسی اینترنت فقط برای دانلود بسته‌های زبانی اضافی است.</string>
+
+    <!-- Common -->
+    <string name="ok">تأیید</string>
+    <string name="cancel">انصراف</string>
+    <string name="close">بستن</string>
+    <string name="retry">تلاش مجدد</string>
+    <string name="error_generic">مشکلی پیش آمد</string>
+    <string name="error_open_file">باز کردن این فایل ممکن نشد</string>
+    <string name="error_pdf">خواندن این PDF ممکن نشد</string>
+    <string name="error_no_camera">دوربینی روی این دستگاه پیدا نشد</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_margin">20dp</dimen>
+    <dimen name="card_radius">24dp</dimen>
+    <dimen name="gap_xs">4dp</dimen>
+    <dimen name="gap_s">8dp</dimen>
+    <dimen name="gap_m">14dp</dimen>
+    <dimen name="gap_l">22dp</dimen>
+    <dimen name="thumb_size">72dp</dimen>
+</resources>

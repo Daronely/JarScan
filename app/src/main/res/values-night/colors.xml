@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 roles - dark -->
+    <color name="md_primary">#C6C0FF</color>
+    <color name="md_on_primary">#2A1A99</color>
+    <color name="md_primary_container">#4335D8</color>
+    <color name="md_on_primary_container">#E5E1FF</color>
+    <color name="md_secondary">#54DBC9</color>
+    <color name="md_on_secondary">#003731</color>
+    <color name="md_secondary_container">#005048</color>
+    <color name="md_on_secondary_container">#B2F1E8</color>
+    <color name="md_background">#0F1018</color>
+    <color name="md_on_background">#E6E5F0</color>
+    <color name="md_surface">#181A25</color>
+    <color name="md_on_surface">#E6E5F0</color>
+    <color name="md_surface_variant">#2A2C3D</color>
+    <color name="md_on_surface_variant">#C7C5D6</color>
+    <color name="md_outline">#908FA3</color>
+    <color name="md_error">#FFB4AB</color>
+    <color name="md_on_error">#690005</color>
+</resources>
