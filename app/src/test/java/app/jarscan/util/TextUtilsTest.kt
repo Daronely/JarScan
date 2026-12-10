@@ -62,4 +62,42 @@ class TextUtilsTest {
         assertEquals("hello-world", TextUtils.slug("Hello, World"))
         assertEquals("jarscan", TextUtils.slug("!!!"))
     }
+
+    @Test
+    fun `tesseract rtl lines are put back in reading order`() {
+        val logical = "سلام دنیا"
+        assertEquals(logical, TextUtils.fixRtlLines(logical.reversed()))
+    }
+
+    @Test
+    fun `ltr lines are never touched`() {
+        assertEquals("hello world", TextUtils.fixRtlLines("hello world"))
+    }
+
+    @Test
+    fun `multi line text keeps its line order`() {
+        val first = "سلام"
+        val second = "دنیا"
+        val visual = "${first.reversed()}\n${second.reversed()}"
+        assertEquals("$first\n$second", TextUtils.fixRtlLines(visual))
+    }
+
+    @Test
+    fun `latin phrases inside an rtl line survive`() {
+        // Tesseract mirrors the RTL text but keeps embedded left-to-right runs in reading order.
+        val visual = "تسا the book باتک نیا"
+        assertEquals("این کتاب the book است", TextUtils.fixRtlLines(visual))
+    }
+
+    @Test
+    fun `numbers inside an rtl line keep their order`() {
+        val visual = "ناموت ۱۲۳ تمیق"
+        assertEquals("قیمت ۱۲۳ تومان", TextUtils.fixRtlLines(visual))
+    }
+
+    @Test
+    fun `empty input is safe`() {
+        assertEquals("", TextUtils.fixRtlLines(""))
+        assertEquals("\n", TextUtils.fixRtlLines("\n"))
+    }
 }

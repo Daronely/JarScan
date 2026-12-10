@@ -2,7 +2,7 @@
 
 > Read this file first. It explains what JarScan is, how the code is organised, what has and has
 > not been verified, and the decisions you should not undo without a reason.
-> Last updated for **v0.2.0** (versionCode 2).
+> Last updated for **v1.0.0** (versionCode 3).
 
 ## 1. What this is
 
@@ -15,6 +15,8 @@
 - edit the text, copy it, share it, export **TXT** and **Word (.docx)**
 - overlay mode shows which regions were read and copies one on a long press
 - every scan is stored in a local history
+- "Auto" runs both engines, scores every candidate result and keeps the best one
+- the app learns on the device: which candidate usually wins, and the word fixes the user makes
 
 The product owner writes in Persian and tests on a real phone. The UI ships in **English and
 Persian** (`values/` and `values-fa/`), and RTL is a first-class concern.
@@ -40,6 +42,9 @@ app/src/main/java/app/jarscan/
   data/Prefs.kt                SharedPreferences: theme, UI language, engine mode, languages
   data/Scan.kt                 history model
   data/ScanRepository.kt       SQLite history (no ORM)
+  data/AdaptiveStore.kt        on-device learning: which candidate wins per language set
+  data/CorrectionRepository.kt on-device learning: word fixes from user edits (SQLite)
+  data/CorrectionMatcher.kt    pure word-level diff used by the correction store (unit tested)
   export/DocxWriter.kt         hand-written OOXML writer, RTL aware, unit tested
   export/TxtWriter.kt          UTF-8 + BOM
   model/ScanSession.kt         in-memory page queue, per-page OCR results and blocks
@@ -54,7 +59,8 @@ app/src/main/java/app/jarscan/
   ocr/OcrEngine.kt             engine interface, EngineMode, OcrResult
   ocr/MlKitOcrEngine.kt        ML Kit v2, bundled Latin model, line boxes
   ocr/TesseractOcrEngine.kt    Tesseract 5 via JNI, mutex protected, line boxes
-  ocr/OcrCoordinator.kt        engine selection, fallback, confidence retry, recognizePage()
+  ocr/OcrCoordinator.kt        candidate ensemble, scoring, adaptive order, recognizePage()
+  ocr/TextQuality.kt           scores an OCR result (pure Kotlin, unit tested)
   ui/MainActivity.kt           home: camera / file cards, languages row, recent scans
   ui/CameraActivity.kt         CameraX capture, tap-to-focus, flash, gallery import
   ui/CropActivity.kt           detected outline + draggable corners + confirm
@@ -121,39 +127,57 @@ The signed APK lands in `app/build/outputs/apk/release/app-release.apk` (~42 MB)
    capture stays in `Page.originalPath`, so a page can be re-cropped later.
 4. **Prepare** — `ImagePreprocessor.prepare(path, rotation, filter)` decodes with `inSampleSize`,
    applies EXIF + user rotation, downscales to 2200 px and applies the page filter.
-5. **Recognise** — `OcrCoordinator.recognizePage`:
-   - `AUTO` → ML Kit when every selected language is Latin (`OcrLanguage.mlKit`), else Tesseract.
-   - `MLKIT` / `TESSERACT` force one engine. Tesseract only ever uses installed packs and throws
-     `MissingLanguagePackException` when nothing usable is on disk.
-   - If Tesseract reports confidence below 75, the page is read again with `MAGIC` and then
-     `BLACK_WHITE`; the most confident result wins.
-6. **Store** — results (text, per-line blocks, confidence, engine, filter) go into
+5. **Recognise** — `OcrCoordinator.recognizePage` builds a candidate list (engine x clean-up
+   filter x page-segmentation mode), orders it with the learned preferences from `AdaptiveStore`,
+   and reads the page with each candidate until one is good enough:
+   - `AUTO` runs **both** engines; `MLKIT` / `TESSERACT` force one. Tesseract only ever uses
+     installed packs and throws `MissingLanguagePackException` when nothing usable is on disk.
+   - Every result is scored with `TextQuality.scoreWithConfidence`; the highest score wins. This
+     is what fixes "Auto says there is no text, but ML Kit can read it": an empty result scores 0.
+   - Tesseract output goes through `TextUtils.fixRtlLines` (see §9) before it is scored.
+   - `AccuracyMode.FAST` = one read per engine, `ACCURATE` = up to 8 candidates with an early stop.
+6. **Learn** — the winning candidate is counted in `AdaptiveStore`, and when the user edits the
+   text before saving, `CorrectionRepository` stores the word fixes and applies them (after the
+   same fix has been seen twice) to later scans. Both can be cleared in Settings.
+7. **Store** — results (text, per-line blocks, confidence, engine, filter) go into
    `ScanSession.results` and the scan is inserted into SQLite immediately, so nothing is lost if
    the process dies. `ResultActivity` shows the text and, in overlay mode, the same page image with
    the boxes drawn on it.
 
 ## 6. Verification status — read this before claiming anything works
 
-Verified for v0.2.0:
+Verified for v1.0.0:
 
-- `:app:assembleRelease` succeeds; APK is signed, `minSdk 24`, `targetSdk 34`, 44 MB.
-- APK contains `assets/tessdata/{eng,fas,ara}.traineddata` (Persian is the 3.2 MB "best" model),
-  both ABIs of `libtesseract.so` / `libleptonica.so` / `libmlkit_google_ocr_pipeline.so`, and the
-  ML Kit model assets.
-- 26 JVM unit tests pass (`TextUtils`, `DocxWriter`, `DocumentDetector`/`Quad`).
-- `DocumentDetector` was additionally checked visually on a synthetic photo (tilted page, uneven
-  lighting, noise): the detected outline matched the page corners.
+- `:app:assembleRelease` and `:app:bundleRelease` succeed; the APK is signed, `minSdk 24`,
+  `targetSdk 36`, 44 MB, and lint reports 0 errors.
+- 51 JVM unit tests pass (`TextUtils`, `DocxWriter`, `DocumentDetector`/`Quad`, `TextQuality`,
+  `CorrectionMatcher`).
+- The APK contains `assets/tessdata/{eng,fas,ara}.traineddata` (Persian is the 3.2 MB "best"
+  model), both ABIs of `libtesseract.so` / `libleptonica.so` / `libmlkit_google_ocr_pipeline.so`,
+  and the ML Kit model assets.
+- **The OCR pipeline was measured, not guessed.** A throwaway harness (outside this repo) rendered
+  synthetic phone photos (tilted page, uneven lighting, shadow, noise, blur) in English and Persian,
+  ran the real Tesseract 5 CLI with the same traineddata the app ships, and scored every
+  (filter x psm) combination against the ground truth:
+  - Tesseract returns RTL lines mirrored. Unrepaired, Persian character error is ~78%; after
+    `TextUtils.fixRtlLines` it is ~11-13%. This was the single biggest accuracy bug in v0.2.0.
+  - No single filter or layout mode wins everywhere (0.126 to 0.35 character error on the same
+    page), which is why the coordinator tries several.
+  - `TextQuality` picks a candidate within 0.6% of the best possible result; "longest text" is off
+    by 10%. Those weights are what `TextQuality` implements.
+  - The Kotlin `fixRtlLines` was run against the captured raw Tesseract output and reproduces the
+    same numbers as the Python reference used during tuning.
 
 **Not verified:** nothing has been run on a device or emulator — the build machine has no KVM.
 So the following are *unverified assumptions*, in priority order for the first device test:
 
-1. ML Kit bundled model initialises without Play Services (it should; if it does not, the
-   Tesseract fallback in `OcrCoordinator` covers it).
-2. Tesseract initialises from `filesDir/tesseract` with `fas+eng` and returns sensible Persian text.
-3. CameraX capture, tap-to-focus, the crop screen and the DOCX/TXT export intents behave on a phone.
+1. `targetSdk 36` edge-to-edge behaviour: every activity now pads itself with the system bar
+   insets (`View.applySystemBarInsets()`), but that has never been seen on a screen.
+2. ML Kit bundled model initialises without Play Services (if it does not, Tesseract covers it).
+3. The multi-pass ensemble is slower than v0.2.0 by design (up to 8 reads per page); check that the
+   wait is acceptable, and that the early stop does not cut a good read short.
 4. Overlay boxes line up with the text on a real photo (Tesseract line boxes in particular).
-5. `AppCompatDelegate.setApplicationLocales` in `Application.onCreate` switches the UI language
-   without a restart loop.
+5. The learning stores behave after a long session (they are bounded, but untested on device).
 
 ## 7. Roadmap (owner asked for these next)
 
@@ -201,21 +225,43 @@ So the following are *unverified assumptions*, in priority order for the first d
 - `tessdata_fast` and `tessdata_best` files from the `main` branch are Tesseract 5 format
   (traineddata version 24), which matches the Tesseract 5.5.1 inside
   `tesseract4android-openmp:4.9.0`.
+- **Tesseract emits right-to-left lines in visual order**: the RTL text is mirrored, while embedded
+  Latin/digit runs keep their normal order. `TextUtils.fixRtlLines` reverses the line and then
+  re-reverses those left-to-right segments. Do not "simplify" it to a plain `reversed()` - that
+  breaks every number and English word inside Persian text.
+- `CorrectionMatcher.wordPairs` only learns when the edited text has exactly the same number of
+  words as the original; anything else is a rewrite and is ignored on purpose.
+- `TextQuality` weights were tuned on real output; changing them without re-measuring will quietly
+  change which candidate wins.
 - Icons are generated: edit `tools/gen_icons.py` and re-run it rather than hand-editing XML.
 - Unit tests compile against `android.jar`, so `java.awt` / `javax.imageio` are **not** available
   in `app/src/test`. Anything that needs them (e.g. a visual check of the detector) has to live in
   a throwaway JVM project outside the repo.
 
-## 10. Release process used for v0.2.0
+## 10. Release process used for v1.0.0
 
 ```bash
-./gradlew :app:assembleRelease
-gh release create v0.2.0 app/build/outputs/apk/release/app-release.apk \
-   --title "JarScan v0.2.0" --notes "..."
+./gradlew :app:assembleRelease      # GitHub APK (demo key)
+./gradlew :app:bundleRelease        # Play AAB (point keystore.properties at the Play key first)
+gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk \
+   --title "JarScan v1.0.0" --notes "..."
 ```
 
 The repository is public: <https://github.com/Daronely/JarScan>. Bump `versionCode` /
 `versionName` in `app/build.gradle.kts` for every release.
+
+## 12. Google Play notes
+
+- `targetSdk` is 36 and `compileSdk` is 36 (AGP 8.5.2 needs
+  `android.suppressUnsupportedCompileSdk=36` in `gradle.properties`).
+- Upload the **AAB** from `bundleRelease`, signed with the owner's own key. The demo key must not
+  be used for Play.
+- The app declares `CAMERA` and `INTERNET`; Play asks for a short justification for the camera
+  permission, and a privacy policy URL is mandatory.
+- Everything the app does is on-device, which is the easiest story to tell in the data safety
+  form: no data collected, no data shared.
+
+## 11. Security notes
 
 ## 11. Security notes
 

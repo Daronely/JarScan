@@ -138,6 +138,63 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="26dp"
+                android:text="@string/accuracy"
+                android:textAppearance="@style/TextAppearance.JarScan.Section"
+                android:textColor="?attr/colorOnBackground" />
+
+            <RadioGroup
+                android:id="@+id/rgAccuracy"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/rbAccuracyFast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/accuracy_fast" />
+
+                <RadioButton
+                    android:id="@+id/rbAccuracyAccurate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/accuracy_accurate" />
+            </RadioGroup>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="@string/learning"
+                android:textAppearance="@style/TextAppearance.JarScan.Section"
+                android:textColor="?attr/colorOnBackground" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/switchLearning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/learning_switch" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/learning_note"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearLearning"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/clear_learning"
+                app:icon="@drawable/ic_delete" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
                 android:text="@string/about"
                 android:textAppearance="@style/TextAppearance.JarScan.Section"
                 android:textColor="?attr/colorOnBackground" />

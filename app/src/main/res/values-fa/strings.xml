@@ -125,6 +125,14 @@
     <string name="clear_history">پاک کردن تاریخچه</string>
     <string name="cleared">تاریخچه پاک شد</string>
     <string name="clear_history_confirm">همه‌ی اسکن‌های ذخیره‌شده حذف شوند؟</string>
+    <string name="accuracy">دقت OCR</string>
+    <string name="accuracy_fast">سریع — یک بار خواندن با هر موتور</string>
+    <string name="accuracy_accurate">دقیق — امتحان چند فیلتر و چیدمان مختلف</string>
+    <string name="learning">یادگیری روی دستگاه</string>
+    <string name="learning_switch">یادگیری از ویرایش‌های من</string>
+    <string name="learning_note">JarScan یاد می‌گیرد کدام موتور و فیلتر صفحه‌های شما را بهتر می‌خواند و اصلاحات کلمه‌ای شما را اعمال می‌کند. همه‌چیز روی همین دستگاه می‌ماند.</string>
+    <string name="clear_learning">پاک کردن داده‌های یادگیری</string>
+    <string name="learning_cleared">داده‌های یادگیری پاک شد</string>
     <string name="about">درباره</string>
     <string name="version">نسخه %1$s</string>
     <string name="offline_note">تشخیص متن کاملاً روی همین دستگاه انجام می‌شود. دسترسی اینترنت فقط برای دانلود بسته‌های زبانی اضافی است.</string>

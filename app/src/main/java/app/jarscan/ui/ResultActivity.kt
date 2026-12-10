@@ -11,6 +11,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import app.jarscan.R
+import app.jarscan.data.CorrectionRepository
+import app.jarscan.data.Prefs
 import app.jarscan.data.Scan
 import app.jarscan.data.ScanRepository
 import app.jarscan.databinding.ActivityResultBinding
@@ -19,6 +21,7 @@ import app.jarscan.export.TxtWriter
 import app.jarscan.model.ScanSession
 import app.jarscan.ocr.ImagePreprocessor
 import app.jarscan.ocr.OcrBlock
+import app.jarscan.ocr.OcrLanguage
 import app.jarscan.util.TextUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,6 +53,7 @@ class ResultActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityResultBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         repository = ScanRepository(this)
         scanId = intent.getLongExtra(EXTRA_SCAN_ID, NO_ID)
@@ -160,10 +164,17 @@ class ResultActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Persist edits made in the text box.
+        // Persist edits made in the text box, and learn from them.
         val current = currentText()
         if (scanId != NO_ID && current != savedText) {
             repository.updateText(scanId, current)
+            val prefs = Prefs(this)
+            if (prefs.learningEnabled) {
+                val languageKey = scan?.languages.orEmpty().ifEmpty { OcrLanguage.ENG.code }
+                lifecycleScope.launch(Dispatchers.IO) {
+                    CorrectionRepository(this@ResultActivity).learn(languageKey, savedText, current)
+                }
+            }
             savedText = current
         }
     }

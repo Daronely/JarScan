@@ -23,9 +23,10 @@ lets you edit it, and gives it back as **TXT** or **Word (.docx)** — or just c
 | 📷 **Camera** | Tap-to-focus, flash control, maximum-quality capture |
 | 🔲 **Smart crop** | The page outline is detected automatically; drag the four corners to adjust it, then the page is perspective-corrected |
 | 🖼 **File** | Import one or many images |
-| 🧠 **Two engines** | ML Kit for Latin script, Tesseract 5 for Persian / Arabic / 20+ other languages |
+| 🧠 **Two engines, one answer** | ML Kit for Latin script and Tesseract 5 for Persian / Arabic / 20+ other languages — every candidate is scored and the best result wins |
 | 🪄 **Clean-up** | Rotate, enhance, **magic clean** (removes shadows and uneven lighting), grayscale, Otsu black & white |
-| 🎯 **Self-correcting OCR** | When Tesseract is not confident, the page is re-read with a stronger filter and the better result wins |
+| 🔁 **Reads a page several ways** | Different filters and layout modes are tried until one produces clean, confident text |
+| 🎓 **Learns on the device** | Remembers which engine/filter wins for your pages, and applies the word fixes you make |
 | 🔍 **Overlay mode** | See exactly which regions were read on the page — long press a box to copy just that text |
 | 📝 **Editable result** | Fix OCR mistakes before exporting |
 | 📤 **Export** | Copy · Share · TXT (UTF-8 BOM) · Word (.docx, RTL-aware) |
@@ -35,33 +36,39 @@ lets you edit it, and gives it back as **TXT** or **Word (.docx)** — or just c
 
 ## 🧠 How the OCR works
 
-JarScan runs two engines and picks the right one automatically:
+JarScan runs two engines and picks the best answer instead of guessing:
 
 | Engine | Script coverage | Notes |
 |---|---|---|
 | **ML Kit Text Recognition v2** (bundled model) | Latin | Most accurate, fully offline, no Play Services needed |
 | **Tesseract 5 LSTM** (Tesseract4Android, OpenMP) | Persian, Arabic, Cyrillic, Greek, Hebrew, Hindi, Thai, CJK, … | Needs a `.traineddata` pack; `eng`, `fas` and `ara` are inside the APK |
 
-`Auto` mode uses ML Kit when every selected language is Latin, and Tesseract otherwise.
-You can force either engine from the review screen or in Settings.
+**Auto mode** runs every engine that could help, scores each result with `TextQuality`
+(length, how much of it is letters and digits, real words vs noise, duplicated lines) plus
+Tesseract's own confidence, and keeps the winner. In **Accurate** mode the page is also read with
+stronger clean-up filters and a second layout mode, so a page that only reads well once the shadow
+is removed still comes out right.
 
-Accuracy comes from four things working together:
+Accuracy comes from six things working together:
 
 1. **Perspective correction** — the detected page is flattened before it is read.
 2. **The right model** — Persian ships as the accurate `tessdata_best` model; extra languages are
    downloaded from `tessdata_best` too.
 3. **Clean-up filters** — "magic clean" divides out the lighting gradient, so a shadow across the
    page stops confusing the engine.
-4. **A second opinion** — if Tesseract reports low confidence, the page is read again with a
-   stronger filter and the more confident result is kept.
+4. **Several reads, one answer** — the highest scoring read wins, not the first one.
+5. **Right-to-left repair** — Tesseract returns Persian and Arabic lines mirrored; they are put
+   back into reading order (measured: character error drops from ~78% to ~11%).
+6. **Learning** — the app remembers which candidate usually wins for a language set and applies
+   the word corrections you have made before.
 
 ## 📥 Install
 
 Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releases)** and install it
 (Android will ask to allow "install unknown apps" — that is normal for a sideloaded APK).
 
-> The release APK is signed with a **demo key** (see [Signing](#-signing)). It is fine for testing;
-> replace the keystore before publishing anywhere.
+> The GitHub APK is signed with a **demo key** (see [Signing](#-signing)). It is fine for testing;
+> Google Play builds use a separate release key.
 
 ## 🗺 Roadmap
 
@@ -69,12 +76,13 @@ Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releas
 - [x] Camera + image input, multi-page queue
 - [x] Automatic page detection with an adjustable crop and perspective correction
 - [x] Overlay mode (see and copy individual regions)
+- [x] Multi-pass OCR with automatic result selection
+- [x] On-device learning from winning candidates and user corrections
 - [x] TXT and Word export, copy, share, history
 - [ ] PDF generation (text → PDF, searchable PDF)
 - [ ] Saved documents / folders instead of a flat history
-- [ ] On-device translation and summarisation
 - [ ] Neural image enhancement (super-resolution) before recognition
-- [ ] Batch export (zip of all pages + text)
+- [ ] On-device translation and summarisation
 - [ ] Play Store release
 
 ## 🏗 Project layout
@@ -82,12 +90,12 @@ Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releas
 ```
 app/src/main/java/app/jarscan/
 ├── JarScanApp.kt              app-wide theme, locale and language-pack bootstrap
-├── data/                      SharedPreferences + SQLite scan history
+├── data/                      prefs, SQLite history, adaptive store, learned corrections
 ├── export/                    hand-rolled DOCX and TXT writers
 ├── model/ScanSession.kt       the in-memory page queue shared by the screens
-├── ocr/                       engines, coordinator, document detector, filters, language packs
+├── ocr/                       engines, coordinator, scoring, detector, filters, language packs
 ├── ui/                        activities, custom views and adapters (ViewBinding)
-└── util/                      text helpers and file helpers
+└── util/                      text helpers (RTL repair, stats) and file helpers
 ```
 
 The app uses plain Android views + ViewBinding (no Compose, no DI framework, no ORM) on purpose:
@@ -95,34 +103,38 @@ it keeps the build fast and the code easy to follow.
 
 ## 🔨 Build it yourself
 
-Requirements: JDK 17, Android SDK (compileSdk 34, build-tools 34.0.0).
+Requirements: JDK 17, Android SDK (compileSdk 36, build-tools 36.0.0).
 
 ```bash
 # point the build at your SDK
 echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ./gradlew :app:assembleRelease          # signed APK -> app/build/outputs/apk/release/
+./gradlew :app:bundleRelease            # signed AAB for Google Play
 ./gradlew :app:testReleaseUnitTest      # JVM unit tests
 ```
-
-The release build is signed using `keystore.properties` in the repository root.
 
 ## 🔐 Signing
 
 `keystore/jarscan-demo.jks` (password `jarscan`) is a **throwaway demo key committed to the repo**
-so that the release build is reproducible out of the box. Before any real distribution:
+so that the release build is reproducible out of the box. It signs the GitHub APKs only.
+
+For Google Play, generate your own key and keep it out of version control:
 
 ```bash
-keytool -genkeypair -v -keystore keystore/jarscan-release.jks -keyalg RSA -keysize 4096 \
+keytool -genkeypair -v -keystore keystore/jarscan-play.jks -keyalg RSA -keysize 4096 \
         -validity 10000 -alias jarscan
 ```
 
-and point `keystore.properties` at it. Keep that file out of version control.
+then point `keystore.properties` at it for the `bundleRelease` build. **Never lose that file** —
+Play needs the same key (or its app-signing key) for every future update.
 
 ## 🔒 Privacy
 
 Recognition runs entirely on the device. The only network use is downloading extra language packs
-(`tessdata_fast` from the official Tesseract repository). No analytics, no accounts, no uploads.
+(`tessdata_best` from the official Tesseract repository). No analytics, no accounts, no uploads.
+The learned data (winning candidates, word corrections) never leaves the phone and can be cleared
+in Settings.
 
 ## 📄 License
 
@@ -135,8 +147,8 @@ Apache License 2.0. Bundled third-party components keep their own licenses
 
 **فارسی** — JarScan یک اسکنر OCR کاملاً آفلاین برای اندروید است: با دوربین یا از روی عکس
 متن را روی خود دستگاه استخراج می‌کند و خروجی TXT، ورد، کپی و اشتراک‌گذاری می‌دهد.
-محدوده‌ی صفحه خودکار تشخیص داده می‌شود و می‌توانید گوشه‌ها را تنظیم کنید؛ حالت «روی عکس» هم
-نشان می‌دهد کدام بخش‌ها خوانده شده‌اند و با نگه داشتن روی هر کادر، متن همان بخش کپی می‌شود.
+محدوده‌ی صفحه خودکار تشخیص داده می‌شود، چند موتور و چند فیلتر امتحان می‌شوند و بهترین نتیجه
+انتخاب می‌شود؛ برنامه از اصلاحات شما هم یاد می‌گیرد.
 از بخش [Releases](https://github.com/Daronely/JarScan/releases) آخرین APK را دانلود کنید.
 
 </div>

@@ -22,6 +22,7 @@ class LanguagesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityLanguagesBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         prefs = Prefs(this)
         packs = LanguagePackManager(this)

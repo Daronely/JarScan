@@ -22,7 +22,11 @@ class TesseractOcrEngine(private val dataPath: String) : OcrEngine {
     private var currentSpec: String? = null
     private val mutex = Mutex()
 
-    override suspend fun recognize(bitmap: Bitmap, languages: List<OcrLanguage>): OcrResult =
+    override suspend fun recognize(
+        bitmap: Bitmap,
+        languages: List<OcrLanguage>,
+        psm: Int
+    ): OcrResult =
         mutex.withLock {
             withContext(Dispatchers.Default) {
                 val started = System.currentTimeMillis()
@@ -37,10 +41,10 @@ class TesseractOcrEngine(private val dataPath: String) : OcrEngine {
                         currentSpec = null
                         throw IOException("Tesseract could not load language pack(s): $spec")
                     }
-                    tess.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO)
                     currentSpec = spec
                 }
 
+                tess.setPageSegMode(psm)
                 tess.setImage(bitmap)
                 val text = tess.getUTF8Text()
                 val blocks = readBlocks(tess, bitmap)

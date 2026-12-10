@@ -64,6 +64,7 @@ class CameraActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCameraBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         launchReview = intent.getBooleanExtra(EXTRA_LAUNCH_REVIEW, true)
 

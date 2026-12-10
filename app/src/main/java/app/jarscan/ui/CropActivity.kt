@@ -36,6 +36,7 @@ class CropActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityCropBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         pageIndex = intent.getIntExtra(EXTRA_PAGE_INDEX, 0)
         launchReview = intent.getBooleanExtra(EXTRA_LAUNCH_REVIEW, false)

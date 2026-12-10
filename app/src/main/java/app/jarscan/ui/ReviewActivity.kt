@@ -58,6 +58,7 @@ class ReviewActivity : AppCompatActivity() {
 
         binding = ActivityReviewBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         prefs = Prefs(this)
         repository = ScanRepository(this)
@@ -242,7 +243,9 @@ class ReviewActivity : AppCompatActivity() {
                         rotation = page.rotation,
                         filter = page.filter,
                         languages = languages,
-                        mode = mode
+                        mode = mode,
+                        accuracy = prefs.accuracyMode,
+                        applyCorrections = prefs.learningEnabled
                     )
                     results += ScanSession.PageResult(
                         text = TextUtils.normalizeOcrText(recognized.text),

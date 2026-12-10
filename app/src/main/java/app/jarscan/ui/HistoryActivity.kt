@@ -20,6 +20,7 @@ class HistoryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityHistoryBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         repository = ScanRepository(this)
         binding.toolbar.setNavigationOnClickListener { finish() }

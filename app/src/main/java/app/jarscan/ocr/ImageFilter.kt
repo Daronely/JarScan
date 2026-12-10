@@ -62,8 +62,12 @@ enum class ImageFilter(@StringRes val label: Int) {
      *
      * Phone photos of paper almost always have a lighting gradient and a hand shadow. This
      * estimates the paper brightness with a coarse max-filter + blur, divides it out (a cheap
-     * retinex), and stretches the result to the full range. Text ends up dark and even on a white
-     * page no matter how the room was lit - which is exactly what an OCR engine wants.
+     * retinex) and then darkens with a gamma curve.
+     *
+     * The gamma is the important part: an earlier version stretched the result to the full
+     * histogram range instead, which blew bright pages out to pure white and made the text
+     * disappear. With a curve, text stays dark (ratio^gamma), paper lands just under white, and
+     * nothing can clip.
      */
     private fun magic(source: Bitmap): Bitmap {
         val width = source.width
@@ -81,36 +85,8 @@ enum class ImageFilter(@StringRes val label: Int) {
 
         val background = estimateBackground(gray, width, height)
         for (i in gray.indices) {
-            val paper = max(1, background[i])
-            gray[i] = (gray[i] * 255 / paper).coerceIn(0, 255)
-        }
-
-        // Stretch to the full range, ignoring the darkest 1% (specks) and brightest 1% (glare).
-        val histogram = IntArray(256)
-        for (value in gray) histogram[value]++
-        val cutoff = max(1, gray.size / 100)
-        var low = 0
-        var high = 255
-        var accumulated = 0
-        for (value in 0..255) {
-            accumulated += histogram[value]
-            if (accumulated >= cutoff) {
-                low = value
-                break
-            }
-        }
-        accumulated = 0
-        for (value in 255 downTo 0) {
-            accumulated += histogram[value]
-            if (accumulated >= cutoff) {
-                high = value
-                break
-            }
-        }
-        val span = max(1, high - low)
-
-        for (i in gray.indices) {
-            val value = ((gray[i] - low) * 255 / span).coerceIn(0, 255)
+            val ratio = (gray[i].toDouble() / max(1, background[i])).coerceIn(0.0, MAX_RATIO)
+            val value = (PAPER_LEVEL * Math.pow(ratio, GAMMA)).toInt().coerceIn(0, 255)
             pixels[i] = (0xFF shl 24) or (value shl 16) or (value shl 8) or value
         }
 
@@ -251,5 +227,14 @@ enum class ImageFilter(@StringRes val label: Int) {
         out.setPixels(pixels, 0, width, 0, 0, width, height)
         if (out != source) source.recycle()
         return out
+    }
+
+    private companion object {
+        /** Where paper lands after clean-up: just under white, so anti-aliasing survives. */
+        const val PAPER_LEVEL = 246.0
+        /** >1 darkens everything below paper level, which is where the ink is. */
+        const val GAMMA = 1.8
+        /** Brightness above the local paper estimate is clamped instead of clipping to white. */
+        const val MAX_RATIO = 1.15
     }
 }

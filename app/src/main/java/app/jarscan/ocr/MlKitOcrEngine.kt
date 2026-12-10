@@ -23,7 +23,11 @@ class MlKitOcrEngine : OcrEngine {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
-    override suspend fun recognize(bitmap: Bitmap, languages: List<OcrLanguage>): OcrResult {
+    override suspend fun recognize(
+        bitmap: Bitmap,
+        languages: List<OcrLanguage>,
+        psm: Int
+    ): OcrResult {
         val started = System.currentTimeMillis()
         val image = InputImage.fromBitmap(bitmap, 0)
         val result = suspendCancellableCoroutine<Text> { continuation ->

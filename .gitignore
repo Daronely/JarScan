@@ -13,6 +13,9 @@ captures/
 .DS_Store
 *.log
 
-# NOTE: keystore/ and keystore.properties are committed on purpose for v0.1.x so that anyone can
-# reproduce the signed release build. It is a throwaway demo key - replace it before publishing
-# anywhere real (see README.md, "Signing").
+# NOTE: keystore/ and keystore.properties are committed on purpose so that anyone can reproduce
+# the signed release build. It is a throwaway demo key - the Google Play key must never be
+# committed (see README.md, "Signing").
+keystore/*-play.jks
+keystore.properties.play
+*.aab

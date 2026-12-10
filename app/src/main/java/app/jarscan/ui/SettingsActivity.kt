@@ -4,13 +4,19 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
 import app.jarscan.BuildConfig
 import app.jarscan.R
+import app.jarscan.data.AdaptiveStore
+import app.jarscan.data.CorrectionRepository
 import app.jarscan.data.Prefs
 import app.jarscan.data.ScanRepository
 import app.jarscan.databinding.ActivitySettingsBinding
+import app.jarscan.ocr.AccuracyMode
 import app.jarscan.ocr.EngineMode
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -22,6 +28,7 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.root.applySystemBarInsets()
 
         prefs = Prefs(this)
         repository = ScanRepository(this)
@@ -43,6 +50,11 @@ class SettingsActivity : AppCompatActivity() {
             EngineMode.TESSERACT -> binding.rbEngineTesseract.isChecked = true
             EngineMode.AUTO -> binding.rbEngineAuto.isChecked = true
         }
+        when (prefs.accuracyMode) {
+            AccuracyMode.FAST -> binding.rbAccuracyFast.isChecked = true
+            AccuracyMode.ACCURATE -> binding.rbAccuracyAccurate.isChecked = true
+        }
+        binding.switchLearning.isChecked = prefs.learningEnabled
 
         binding.rgTheme.setOnCheckedChangeListener { _, checkedId ->
             val mode = when (checkedId) {
@@ -80,6 +92,28 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.btnClearHistory.setOnClickListener { confirmClear() }
         binding.tvVersion.text = getString(R.string.version, BuildConfig.VERSION_NAME)
+
+        binding.rgAccuracy.setOnCheckedChangeListener { _, checkedId ->
+            prefs.accuracyMode = if (checkedId == R.id.rbAccuracyFast) {
+                AccuracyMode.FAST
+            } else {
+                AccuracyMode.ACCURATE
+            }
+        }
+
+        binding.switchLearning.setOnCheckedChangeListener { _, checked ->
+            prefs.learningEnabled = checked
+        }
+
+        binding.btnClearLearning.setOnClickListener { clearLearning() }
+    }
+
+    private fun clearLearning() {
+        AdaptiveStore(this).clear()
+        lifecycleScope.launch(Dispatchers.IO) {
+            CorrectionRepository(this@SettingsActivity).clear()
+        }
+        toast(R.string.learning_cleared)
     }
 
     private fun confirmClear() {

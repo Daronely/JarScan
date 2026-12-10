@@ -2,6 +2,7 @@ package app.jarscan.data
 
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import app.jarscan.ocr.AccuracyMode
 import app.jarscan.ocr.EngineMode
 import app.jarscan.ocr.OcrLanguage
 import java.util.Locale
@@ -26,6 +27,18 @@ class Prefs(context: Context) {
             EngineMode.valueOf(prefs.getString(KEY_ENGINE, EngineMode.AUTO.name).orEmpty())
         }.getOrDefault(EngineMode.AUTO)
         set(value) = prefs.edit().putString(KEY_ENGINE, value.name).apply()
+
+    /** How many candidates the OCR coordinator may try per page. */
+    var accuracyMode: AccuracyMode
+        get() = runCatching {
+            AccuracyMode.valueOf(prefs.getString(KEY_ACCURACY, AccuracyMode.ACCURATE.name).orEmpty())
+        }.getOrDefault(AccuracyMode.ACCURATE)
+        set(value) = prefs.edit().putString(KEY_ACCURACY, value.name).apply()
+
+    /** Whether the app may remember winning candidates and the user's word corrections. */
+    var learningEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LEARNING, true)
+        set(value) = prefs.edit().putBoolean(KEY_LEARNING, value).apply()
 
     var languages: List<OcrLanguage>
         get() {
@@ -54,6 +67,8 @@ class Prefs(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_UI_LANGUAGE = "ui_language"
         const val KEY_ENGINE = "engine_mode"
+        const val KEY_ACCURACY = "accuracy_mode"
+        const val KEY_LEARNING = "learning_enabled"
         const val KEY_LANGUAGES = "languages"
     }
 }

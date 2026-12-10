@@ -125,6 +125,14 @@
     <string name="clear_history">Clear history</string>
     <string name="cleared">History cleared</string>
     <string name="clear_history_confirm">Delete every saved scan?</string>
+    <string name="accuracy">OCR accuracy</string>
+    <string name="accuracy_fast">Fast — one read per engine</string>
+    <string name="accuracy_accurate">Accurate — try several filters and layouts</string>
+    <string name="learning">On-device learning</string>
+    <string name="learning_switch">Learn from my edits</string>
+    <string name="learning_note">JarScan remembers which engine and filter reads your pages best, and applies the word fixes you make. Everything stays on this device.</string>
+    <string name="clear_learning">Clear learned data</string>
+    <string name="learning_cleared">Learned data cleared</string>
     <string name="about">About</string>
     <string name="version">Version %1$s</string>
     <string name="offline_note">Recognition runs entirely on this device. The internet permission is only used to download extra language packs.</string>
