@@ -18,18 +18,16 @@ import app.jarscan.ocr.ImagePreprocessor
 import app.jarscan.ocr.MissingLanguagePackException
 import app.jarscan.ocr.OcrCoordinator
 import app.jarscan.util.FileUtils
-import app.jarscan.util.PdfUtils
 import app.jarscan.util.TextUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 
-/** Page queue: rotate, filter, reorder-by-delete, then run OCR over everything. */
+/** Page queue: crop, rotate, filter, then run OCR over everything. */
 class ReviewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReviewBinding
@@ -77,6 +75,7 @@ class ReviewActivity : AppCompatActivity() {
         binding.btnRotateLeft.setOnClickListener { rotate(-90) }
         binding.btnRotateRight.setOnClickListener { rotate(90) }
         binding.btnFilter.setOnClickListener { cycleFilter() }
+        binding.btnCrop.setOnClickListener { cropPage() }
         binding.btnDelete.setOnClickListener { deletePage() }
         binding.btnAdd.setOnClickListener { showAddDialog() }
         binding.chipLangs.setOnClickListener {
@@ -94,7 +93,8 @@ class ReviewActivity : AppCompatActivity() {
             finish()
             return
         }
-        updateChips()
+        // Coming back from the crop or camera screen: pages may have changed.
+        refreshPages()
     }
 
     override fun onDestroy() {
@@ -157,6 +157,11 @@ class ReviewActivity : AppCompatActivity() {
         showPreview()
     }
 
+    private fun cropPage() {
+        if (ScanSession.pages.isEmpty()) return
+        startActivity(CropActivity.intent(this, selected, launchReview = false))
+    }
+
     private fun deletePage() {
         if (ScanSession.pages.isEmpty()) return
         ScanSession.removePage(selected)
@@ -170,9 +175,12 @@ class ReviewActivity : AppCompatActivity() {
                 arrayOf(getString(R.string.action_camera), getString(R.string.action_file))
             ) { _, which ->
                 if (which == 0) {
-                    captureMore.launch(Intent(this, CameraActivity::class.java))
+                    captureMore.launch(
+                        Intent(this, CameraActivity::class.java)
+                            .putExtra(CameraActivity.EXTRA_LAUNCH_REVIEW, false)
+                    )
                 } else {
-                    pickMore.launch(arrayOf("image/*", "application/pdf"))
+                    pickMore.launch(arrayOf("image/*"))
                 }
             }
             .show()
@@ -199,13 +207,8 @@ class ReviewActivity : AppCompatActivity() {
             withContext(Dispatchers.IO) {
                 for (uri in uris) {
                     runCatching {
-                        if (FileUtils.isPdf(this@ReviewActivity, uri)) {
-                            PdfUtils.renderPages(this@ReviewActivity, uri)
-                                .forEach { ScanSession.addPage(it.absolutePath) }
-                        } else {
-                            FileUtils.copyToPages(this@ReviewActivity, uri)
-                                ?.let { ScanSession.addPage(it.absolutePath) }
-                        }
+                        FileUtils.copyToPages(this@ReviewActivity, uri)
+                            ?.let { ScanSession.addPage(it.absolutePath) }
                     }
                 }
             }
@@ -234,16 +237,20 @@ class ReviewActivity : AppCompatActivity() {
                         index + 1,
                         ScanSession.pages.size
                     )
-                    val bitmap = withContext(Dispatchers.IO) {
-                        ImagePreprocessor.prepare(page.imagePath, page.rotation, page.filter)
-                    } ?: throw IOException("page ${index + 1} could not be decoded")
-
-                    val result = coordinator.recognize(bitmap, languages, mode)
+                    val recognized = coordinator.recognizePage(
+                        imagePath = page.imagePath,
+                        rotation = page.rotation,
+                        filter = page.filter,
+                        languages = languages,
+                        mode = mode
+                    )
                     results += ScanSession.PageResult(
-                        text = TextUtils.normalizeOcrText(result.text),
-                        confidence = result.confidence,
-                        engineId = result.engineId,
-                        durationMs = result.durationMs
+                        text = TextUtils.normalizeOcrText(recognized.text),
+                        blocks = recognized.blocks,
+                        confidence = recognized.confidence,
+                        engineId = recognized.engineId,
+                        durationMs = recognized.durationMs,
+                        filter = recognized.filter
                     )
                 }
             } catch (e: MissingLanguagePackException) {

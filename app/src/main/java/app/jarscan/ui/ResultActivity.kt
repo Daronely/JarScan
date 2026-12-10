@@ -8,16 +8,24 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import app.jarscan.R
 import app.jarscan.data.Scan
 import app.jarscan.data.ScanRepository
 import app.jarscan.databinding.ActivityResultBinding
 import app.jarscan.export.DocxWriter
 import app.jarscan.export.TxtWriter
+import app.jarscan.model.ScanSession
+import app.jarscan.ocr.ImagePreprocessor
+import app.jarscan.ocr.OcrBlock
 import app.jarscan.util.TextUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 
-/** Editable OCR output with copy / share / TXT / Word export. */
+/** Editable OCR output with copy / share / TXT / Word export and an overlay mode. */
 class ResultActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityResultBinding
@@ -26,6 +34,7 @@ class ResultActivity : AppCompatActivity() {
     private var scanId: Long = NO_ID
     private var scan: Scan? = null
     private var savedText: String = ""
+    private var pageIndex = 0
 
     private val createTxt =
         registerForActivityResult(ActivityResultContracts.CreateDocument(MIME_TXT)) { uri ->
@@ -74,10 +83,79 @@ class ResultActivity : AppCompatActivity() {
             }
         })
 
+        setUpOverlay()
+
         binding.btnCopy.setOnClickListener { copyText() }
         binding.btnShare.setOnClickListener { shareText() }
         binding.btnTxt.setOnClickListener { createTxt.launch("${TextUtils.slug(title())}.txt") }
         binding.btnDocx.setOnClickListener { createDocx.launch("${TextUtils.slug(title())}.docx") }
+    }
+
+    /** Overlay mode needs the page images of the session that produced this scan. */
+    private fun setUpOverlay() {
+        val available = ScanSession.hasOverlayData()
+        binding.toggleMode.isVisible = available
+        if (!available) {
+            binding.overlayGroup.isVisible = false
+            binding.textGroup.isVisible = true
+            return
+        }
+
+        binding.btnModeText.isChecked = true
+        binding.toggleMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            showOverlay(checkedId == R.id.btnModeOverlay)
+        }
+
+        binding.overlayView.onBlockLongPressed = { block -> copyBlock(block) }
+        binding.btnPrev.setOnClickListener {
+            if (pageIndex > 0) {
+                pageIndex--
+                loadOverlayPage()
+            }
+        }
+        binding.btnNext.setOnClickListener {
+            if (pageIndex < ScanSession.pages.lastIndex) {
+                pageIndex++
+                loadOverlayPage()
+            }
+        }
+    }
+
+    private fun showOverlay(overlay: Boolean) {
+        binding.textGroup.isVisible = !overlay
+        binding.overlayGroup.isVisible = overlay
+        if (overlay) loadOverlayPage()
+    }
+
+    private fun loadOverlayPage() {
+        val page = ScanSession.pages.getOrNull(pageIndex) ?: return
+        val result = ScanSession.results.getOrNull(pageIndex) ?: return
+
+        lifecycleScope.launch {
+            // Use the filter the page was actually read with, so the boxes line up exactly.
+            val bitmap = withContext(Dispatchers.IO) {
+                ImagePreprocessor.prepare(page.imagePath, page.rotation, result.filter)
+            }
+            if (bitmap == null) {
+                toast(R.string.overlay_unavailable)
+                binding.btnModeText.isChecked = true
+                showOverlay(false)
+                return@launch
+            }
+            binding.overlayView.setImage(bitmap)
+            binding.overlayView.setBlocks(result.blocks)
+            binding.tvPage.text = getString(R.string.page_of, pageIndex + 1, ScanSession.pages.size)
+            binding.btnPrev.isEnabled = pageIndex > 0
+            binding.btnNext.isEnabled = pageIndex < ScanSession.pages.lastIndex
+        }
+    }
+
+    private fun copyBlock(block: OcrBlock) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), block.text))
+        val preview = block.text.replace('\n', ' ').take(40)
+        toast(getString(R.string.overlay_copied, preview))
     }
 
     override fun onStop() {

@@ -15,18 +15,21 @@
 
 ## ✨ What it does
 
-Point the camera at a page, or hand it a photo / PDF. JarScan reads the text **on the device**,
+Point the camera at a page, or hand it a photo. JarScan reads the text **on the device**,
 lets you edit it, and gives it back as **TXT** or **Word (.docx)** — or just copies it to the clipboard.
 
 | | |
 |---|---|
-| 📷 **Camera** | Multi-page capture with flash control |
-| 📄 **File** | Images *and* PDFs (every page is rendered and queued) |
+| 📷 **Camera** | Tap-to-focus, flash control, maximum-quality capture |
+| 🔲 **Smart crop** | The page outline is detected automatically; drag the four corners to adjust it, then the page is perspective-corrected |
+| 🖼 **File** | Import one or many images |
 | 🧠 **Two engines** | ML Kit for Latin script, Tesseract 5 for Persian / Arabic / 20+ other languages |
-| 🪄 **Pre-processing** | Rotate, contrast enhance, grayscale, Otsu black & white |
+| 🪄 **Clean-up** | Rotate, enhance, **magic clean** (removes shadows and uneven lighting), grayscale, Otsu black & white |
+| 🎯 **Self-correcting OCR** | When Tesseract is not confident, the page is re-read with a stronger filter and the better result wins |
+| 🔍 **Overlay mode** | See exactly which regions were read on the page — long press a box to copy just that text |
 | 📝 **Editable result** | Fix OCR mistakes before exporting |
 | 📤 **Export** | Copy · Share · TXT (UTF-8 BOM) · Word (.docx, RTL-aware) |
-| 🗂 **History** | Every scan is saved locally, searchable by opening it again |
+| 🗂 **History** | Every scan is saved locally and can be reopened |
 | 🌍 **Languages** | English, Persian and Arabic ship in the app; more are one tap away |
 | 🌙 **Polish** | Material 3, light/dark theme, Persian + English UI |
 
@@ -42,6 +45,16 @@ JarScan runs two engines and picks the right one automatically:
 `Auto` mode uses ML Kit when every selected language is Latin, and Tesseract otherwise.
 You can force either engine from the review screen or in Settings.
 
+Accuracy comes from four things working together:
+
+1. **Perspective correction** — the detected page is flattened before it is read.
+2. **The right model** — Persian ships as the accurate `tessdata_best` model; extra languages are
+   downloaded from `tessdata_best` too.
+3. **Clean-up filters** — "magic clean" divides out the lighting gradient, so a shadow across the
+   page stops confusing the engine.
+4. **A second opinion** — if Tesseract reports low confidence, the page is read again with a
+   stronger filter and the more confident result is kept.
+
 ## 📥 Install
 
 Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releases)** and install it
@@ -53,12 +66,14 @@ Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releas
 ## 🗺 Roadmap
 
 - [x] Offline OCR engine (ML Kit + Tesseract) with downloadable language packs
-- [x] Camera + file/PDF input, multi-page queue
+- [x] Camera + image input, multi-page queue
+- [x] Automatic page detection with an adjustable crop and perspective correction
+- [x] Overlay mode (see and copy individual regions)
 - [x] TXT and Word export, copy, share, history
 - [ ] PDF generation (text → PDF, searchable PDF)
 - [ ] Saved documents / folders instead of a flat history
 - [ ] On-device translation and summarisation
-- [ ] Perspective crop + document edge detection
+- [ ] Neural image enhancement (super-resolution) before recognition
 - [ ] Batch export (zip of all pages + text)
 - [ ] Play Store release
 
@@ -70,9 +85,9 @@ app/src/main/java/app/jarscan/
 ├── data/                      SharedPreferences + SQLite scan history
 ├── export/                    hand-rolled DOCX and TXT writers
 ├── model/ScanSession.kt       the in-memory page queue shared by the screens
-├── ocr/                       engines, coordinator, image filters, language packs
-├── ui/                        activities + RecyclerView adapters (ViewBinding)
-└── util/                      text helpers, PDF rendering, file helpers
+├── ocr/                       engines, coordinator, document detector, filters, language packs
+├── ui/                        activities, custom views and adapters (ViewBinding)
+└── util/                      text helpers and file helpers
 ```
 
 The app uses plain Android views + ViewBinding (no Compose, no DI framework, no ORM) on purpose:
@@ -118,8 +133,10 @@ Apache License 2.0. Bundled third-party components keep their own licenses
 
 <div align="center">
 
-**فارسی** — JarScan یک اسکنر OCR کاملاً آفلاین برای اندروید است: با دوربین یا از روی فایل (عکس و PDF)
+**فارسی** — JarScan یک اسکنر OCR کاملاً آفلاین برای اندروید است: با دوربین یا از روی عکس
 متن را روی خود دستگاه استخراج می‌کند و خروجی TXT، ورد، کپی و اشتراک‌گذاری می‌دهد.
+محدوده‌ی صفحه خودکار تشخیص داده می‌شود و می‌توانید گوشه‌ها را تنظیم کنید؛ حالت «روی عکس» هم
+نشان می‌دهد کدام بخش‌ها خوانده شده‌اند و با نگه داشتن روی هر کادر، متن همان بخش کپی می‌شود.
 از بخش [Releases](https://github.com/Daronely/JarScan/releases) آخرین APK را دانلود کنید.
 
 </div>

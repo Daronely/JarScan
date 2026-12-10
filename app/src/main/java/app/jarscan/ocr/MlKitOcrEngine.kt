@@ -2,6 +2,7 @@ package app.jarscan.ocr
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -25,17 +26,36 @@ class MlKitOcrEngine : OcrEngine {
     override suspend fun recognize(bitmap: Bitmap, languages: List<OcrLanguage>): OcrResult {
         val started = System.currentTimeMillis()
         val image = InputImage.fromBitmap(bitmap, 0)
-        val text = suspendCancellableCoroutine<String> { continuation ->
+        val result = suspendCancellableCoroutine<Text> { continuation ->
             recognizer.process(image)
-                .addOnSuccessListener { result ->
-                    if (continuation.isActive) continuation.resume(result.text)
+                .addOnSuccessListener { text ->
+                    if (continuation.isActive) continuation.resume(text)
                 }
                 .addOnFailureListener { error ->
                     if (continuation.isActive) continuation.resumeWithException(error)
                 }
         }
+
+        val width = bitmap.width.toFloat().coerceAtLeast(1f)
+        val height = bitmap.height.toFloat().coerceAtLeast(1f)
+        val blocks = mutableListOf<OcrBlock>()
+        for (block in result.textBlocks) {
+            for (line in block.lines) {
+                val box = line.boundingBox ?: continue
+                if (line.text.isBlank()) continue
+                blocks += OcrBlock(
+                    text = line.text,
+                    left = box.left / width,
+                    top = box.top / height,
+                    right = box.right / width,
+                    bottom = box.bottom / height
+                )
+            }
+        }
+
         return OcrResult(
-            text = text.trim(),
+            text = result.text.trim(),
+            blocks = blocks,
             confidence = null,
             engineId = id,
             durationMs = System.currentTimeMillis() - started

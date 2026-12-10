@@ -18,7 +18,6 @@ import app.jarscan.data.ScanRepository
 import app.jarscan.databinding.ActivityMainBinding
 import app.jarscan.model.ScanSession
 import app.jarscan.util.FileUtils
-import app.jarscan.util.PdfUtils
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -62,7 +61,7 @@ class MainActivity : AppCompatActivity() {
         binding.cardCamera.setOnClickListener { openCameraWithPermission() }
         binding.cardFile.setOnClickListener {
             ScanSession.clear()
-            pickFiles.launch(arrayOf("image/*", "application/pdf"))
+            pickFiles.launch(arrayOf("image/*"))
         }
         binding.cardLanguages.setOnClickListener {
             startActivity(Intent(this, LanguagesActivity::class.java))
@@ -136,13 +135,8 @@ class MainActivity : AppCompatActivity() {
                 for (uri in uris) {
                     // A single unreadable file should not sink the whole import.
                     runCatching {
-                        if (FileUtils.isPdf(this@MainActivity, uri)) {
-                            PdfUtils.renderPages(this@MainActivity, uri)
-                                .forEach { ScanSession.addPage(it.absolutePath) }
-                        } else {
-                            FileUtils.copyToPages(this@MainActivity, uri)
-                                ?.let { ScanSession.addPage(it.absolutePath) }
-                        }
+                        FileUtils.copyToPages(this@MainActivity, uri)
+                            ?.let { ScanSession.addPage(it.absolutePath) }
                     }
                 }
             }

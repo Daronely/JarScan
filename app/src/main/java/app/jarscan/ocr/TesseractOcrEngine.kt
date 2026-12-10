@@ -43,17 +43,49 @@ class TesseractOcrEngine(private val dataPath: String) : OcrEngine {
 
                 tess.setImage(bitmap)
                 val text = tess.getUTF8Text()
+                val blocks = readBlocks(tess, bitmap)
                 val confidence = tess.meanConfidence()
                 tess.clear()
 
                 OcrResult(
                     text = text.trim(),
+                    blocks = blocks,
                     confidence = confidence.takeIf { it in 0..100 },
                     engineId = id,
                     durationMs = System.currentTimeMillis() - started
                 )
             }
         }
+
+    /** Walks the recognised lines and records where each one sits on the page. */
+    private fun readBlocks(tess: TessBaseAPI, bitmap: Bitmap): List<OcrBlock> {
+        val blocks = mutableListOf<OcrBlock>()
+        val width = bitmap.width.toFloat().coerceAtLeast(1f)
+        val height = bitmap.height.toFloat().coerceAtLeast(1f)
+        val iterator = runCatching { tess.resultIterator }.getOrNull() ?: return blocks
+        try {
+            iterator.begin()
+            do {
+                val line = iterator.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
+                val rect = iterator.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)
+                if (!line.isNullOrBlank() && rect != null && rect.width() > 0 && rect.height() > 0) {
+                    blocks += OcrBlock(
+                        text = line.trim(),
+                        left = rect.left / width,
+                        top = rect.top / height,
+                        right = rect.right / width,
+                        bottom = rect.bottom / height
+                    )
+                }
+            } while (iterator.next(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE))
+        } catch (e: Exception) {
+            // Overlay boxes are a nice-to-have; never let them break recognition.
+            return blocks
+        } finally {
+            runCatching { iterator.delete() }
+        }
+        return blocks
+    }
 
     override fun close() {
         api?.recycle()

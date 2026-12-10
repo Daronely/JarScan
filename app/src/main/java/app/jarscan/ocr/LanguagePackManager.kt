@@ -21,6 +21,7 @@ class LanguagePackManager(private val context: Context) {
     val dataPath: String = File(context.filesDir, "tesseract").absolutePath
 
     private val tessDataDir: File = File(dataPath, "tessdata").apply { mkdirs() }
+    private val prefs = context.getSharedPreferences("jarscan_packs", Context.MODE_PRIVATE)
 
     fun fileFor(language: OcrLanguage): File = File(tessDataDir, language.trainedDataFileName)
 
@@ -30,9 +31,14 @@ class LanguagePackManager(private val context: Context) {
 
     /** Copies the packs that ship inside the APK. Safe to call on every launch. */
     suspend fun ensureBundled() = withContext(Dispatchers.IO) {
+        // Re-copy when the shipped packs changed (e.g. Persian switched to the "best" model),
+        // otherwise an upgrade would keep the stale file from the previous install.
+        val storedVersion = prefs.getInt(KEY_BUNDLED_VERSION, 0)
+        val force = storedVersion != BUNDLED_VERSION
+
         for (language in OcrLanguage.entries.filter { it.bundled }) {
             val target = fileFor(language)
-            if (target.exists() && target.length() > 1024) continue
+            if (!force && target.exists() && target.length() > 1024) continue
             val assetName = "tessdata/${language.trainedDataFileName}"
             val temp = File(tessDataDir, "${language.trainedDataFileName}.tmp")
             try {
@@ -47,6 +53,8 @@ class LanguagePackManager(private val context: Context) {
                 temp.delete()
             }
         }
+
+        if (force) prefs.edit().putInt(KEY_BUNDLED_VERSION, BUNDLED_VERSION).apply()
     }
 
     /** Downloads one pack. [onProgress] reports 0..100 on the calling coroutine. */
@@ -106,5 +114,11 @@ class LanguagePackManager(private val context: Context) {
     fun delete(language: OcrLanguage): Boolean {
         if (language.bundled) return false
         return fileFor(language).delete()
+    }
+
+    private companion object {
+        const val KEY_BUNDLED_VERSION = "bundled_packs_version"
+        /** Bump whenever the assets in `app/src/main/assets/tessdata` change. */
+        const val BUNDLED_VERSION = 2
     }
 }

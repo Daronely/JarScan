@@ -40,6 +40,10 @@
             android:theme="@style/Theme.JarScan.Camera" />
 
         <activity
+            android:name=".ui.CropActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.ReviewActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

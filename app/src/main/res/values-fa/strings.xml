@@ -7,7 +7,7 @@
     <string name="action_camera">دوربین</string>
     <string name="action_camera_sub">عکس گرفتن از صفحه</string>
     <string name="action_file">فایل</string>
-    <string name="action_file_sub">عکس یا PDF</string>
+    <string name="action_file_sub">عکس و تصویر</string>
     <string name="section_recent">آخرین اسکن‌ها</string>
     <string name="see_all">همه</string>
     <string name="empty_history">هنوز اسکنی ثبت نشده.\nیک عکس بگیرید یا فایلی انتخاب کنید تا شروع کنیم.</string>
@@ -37,6 +37,7 @@
     <string name="filter">فیلتر</string>
     <string name="filter_original">اصلی</string>
     <string name="filter_enhance">بهبود</string>
+    <string name="filter_magic">پاک‌سازی هوشمند</string>
     <string name="filter_gray">خاکستری</string>
     <string name="filter_bw">سیاه‌وسفید</string>
     <string name="delete_page">حذف صفحه</string>
@@ -137,4 +138,21 @@
     <string name="error_open_file">باز کردن این فایل ممکن نشد</string>
     <string name="error_pdf">خواندن این PDF ممکن نشد</string>
     <string name="error_no_camera">دوربینی روی این دستگاه پیدا نشد</string>
+
+    <!-- Crop -->
+    <string name="title_crop">برش صفحه</string>
+    <string name="crop_detecting">در حال پیدا کردن محدوده صفحه…</string>
+    <string name="crop_hint">گوشه‌ها را بکشید تا دقیق روی لبه‌های صفحه بیفتند</string>
+    <string name="crop_none">محدوده صفحه تشخیص داده نشد — گوشه‌ها را خودتان تنظیم کنید</string>
+    <string name="crop_auto">خودکار</string>
+    <string name="crop_full">کل عکس</string>
+    <string name="crop_confirm">برش</string>
+
+    <!-- Overlay mode -->
+    <string name="mode_text">متن</string>
+    <string name="mode_overlay">روی عکس</string>
+    <string name="overlay_hint">روی هر کادر نگه دارید تا متن همان بخش کپی شود</string>
+    <string name="overlay_copied">کپی شد: %1$s</string>
+    <string name="overlay_unavailable">عکس صفحه‌ها در دسترس نیست؛ فقط متن قابل نمایش است</string>
+    <string name="page_of">صفحه %1$d از %2$d</string>
 </resources>

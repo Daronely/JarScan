@@ -2,20 +2,25 @@
 
 > Read this file first. It explains what JarScan is, how the code is organised, what has and has
 > not been verified, and the decisions you should not undo without a reason.
-> Last updated for **v0.1.0** (versionCode 1).
+> Last updated for **v0.2.0** (versionCode 2).
 
 ## 1. What this is
 
 **JarScan** is an offline OCR scanner for Android. The long-term goal is a full document app
-(PDF creation, saved documents, on-device translation). v0.1.0 is the OCR core:
+(PDF creation, saved documents, on-device translation). v0.2.0 is the OCR core:
 
-- capture pages with the camera, or import images / a PDF
+- capture a page with the camera, or import images
+- the document outline is detected and can be adjusted, then the page is perspective-corrected
 - recognise the text **on the device** (no cloud, no upload)
 - edit the text, copy it, share it, export **TXT** and **Word (.docx)**
+- overlay mode shows which regions were read and copies one on a long press
 - every scan is stored in a local history
 
 The product owner writes in Persian and tests on a real phone. The UI ships in **English and
 Persian** (`values/` and `values-fa/`), and RTL is a first-class concern.
+
+**Scope note:** v0.1.0 could import PDFs. The owner asked for "file and photo only" for now, so
+PDF import was removed in v0.2.0 (`util/PdfUtils.kt` is gone; the code is in git history).
 
 ## 2. Repository map
 
@@ -29,7 +34,7 @@ tools/gen_icons.py             regenerates every vector icon + launcher PNG
 app/build.gradle.kts           deps, ABI filter (arm64-v8a + armeabi-v7a), signing, R8 off
 app/proguard-rules.pro         ready for the day R8 is switched on
 app/src/main/AndroidManifest.xml
-app/src/main/assets/tessdata/  eng / fas / ara traineddata bundled in the APK
+app/src/main/assets/tessdata/  eng (fast) / fas (best) / ara (fast) traineddata bundled in the APK
 app/src/main/java/app/jarscan/
   JarScanApp.kt                theme + locale at startup, unpacks bundled tessdata
   data/Prefs.kt                SharedPreferences: theme, UI language, engine mode, languages
@@ -37,19 +42,26 @@ app/src/main/java/app/jarscan/
   data/ScanRepository.kt       SQLite history (no ORM)
   export/DocxWriter.kt         hand-written OOXML writer, RTL aware, unit tested
   export/TxtWriter.kt          UTF-8 + BOM
-  model/ScanSession.kt         in-memory page queue + per-page OCR results
+  model/ScanSession.kt         in-memory page queue, per-page OCR results and blocks
   ocr/OcrLanguage.kt           language catalogue (ML Kit support, bundled flag, download URL)
   ocr/LanguagePackManager.kt   tessdata directory, asset unpacking, pack downloads
-  ocr/ImageFilter.kt           ORIGINAL / ENHANCE / GRAYSCALE / BLACK_WHITE (Otsu)
+  ocr/Quad.kt                  document outline + NormalizedPoint (pure Kotlin)
+  ocr/DocumentDetector.kt      the "vision" step: finds the page outline (pure Kotlin, unit tested)
+  ocr/PerspectiveWarp.kt       flattens the outline into a rectangle (Matrix.setPolyToPoly)
+  ocr/ImageFilter.kt           ORIGINAL / ENHANCE / MAGIC / GRAYSCALE / BLACK_WHITE (Otsu)
   ocr/ImagePreprocessor.kt     decode + EXIF rotation + downscale
+  ocr/OcrBlock.kt              one recognised line + its box (normalised coordinates)
   ocr/OcrEngine.kt             engine interface, EngineMode, OcrResult
-  ocr/MlKitOcrEngine.kt        ML Kit v2, bundled Latin model
-  ocr/TesseractOcrEngine.kt    Tesseract 5 via JNI, mutex protected
-  ocr/OcrCoordinator.kt        engine selection + fallback + MissingLanguagePackException
+  ocr/MlKitOcrEngine.kt        ML Kit v2, bundled Latin model, line boxes
+  ocr/TesseractOcrEngine.kt    Tesseract 5 via JNI, mutex protected, line boxes
+  ocr/OcrCoordinator.kt        engine selection, fallback, confidence retry, recognizePage()
   ui/MainActivity.kt           home: camera / file cards, languages row, recent scans
-  ui/CameraActivity.kt         CameraX multi-page capture, flash, gallery import
-  ui/ReviewActivity.kt         page strip, rotate/filter/delete/add, runs OCR, saves the scan
-  ui/ResultActivity.kt         editable text, copy / share / TXT / DOCX
+  ui/CameraActivity.kt         CameraX capture, tap-to-focus, flash, gallery import
+  ui/CropActivity.kt           detected outline + draggable corners + confirm
+  ui/QuadCropView.kt           custom view: page + outline + corner dragging
+  ui/ReviewActivity.kt         page strip, crop/rotate/filter/delete/add, runs OCR, saves the scan
+  ui/ResultActivity.kt         editable text, copy / share / TXT / DOCX, overlay mode
+  ui/OverlayImageView.kt       custom view: page + boxes, long press to copy
   ui/HistoryActivity.kt        full history
   ui/LanguagesActivity.kt      language selection + pack downloads
   ui/SettingsActivity.kt       theme, UI language, engine, clear history, version
@@ -57,8 +69,7 @@ app/src/main/java/app/jarscan/
   ui/UiHelpers.kt              toast helpers
   util/TextUtils.kt            RTL detection, stats, OCR text cleanup, slug (unit tested)
   util/FileUtils.kt            page cache, uri copying, mime helpers
-  util/PdfUtils.kt             PdfRenderer -> JPEG pages
-app/src/test/java/...          17 JVM unit tests (TextUtils, DocxWriter)
+app/src/test/java/...          26 JVM unit tests (TextUtils, DocxWriter, DocumentDetector/Quad)
 ```
 
 ## 3. How to build
@@ -99,28 +110,39 @@ The signed APK lands in `app/build/outputs/apk/release/app-release.apk` (~42 MB)
 
 ## 5. OCR pipeline in detail
 
-1. `ReviewActivity` iterates `ScanSession.pages`.
-2. `ImagePreprocessor.prepare(path, rotation, filter)` decodes with `inSampleSize`, applies the
-   EXIF rotation plus the user's rotation, downscales to 2200 px on the long edge, then applies the
-   page filter (`ENHANCE` = desaturate + contrast, `BLACK_WHITE` = Otsu threshold).
-3. `OcrCoordinator.recognize(bitmap, languages, mode)`:
+1. **Capture** — `CameraActivity` takes one photo and hands the page straight to `CropActivity`
+   (the camera does not wait for another shot; extra pages are added from the review screen).
+2. **Detect** — `DocumentDetector` runs on a ~900 px copy of the page: Otsu split into bright/dark
+   candidates, largest connected component, convex hull, four extreme corners, scored by
+   rectangularity and by how many corners hug the frame. `null` means "no convincing outline" and
+   the UI falls back to an inset full-frame quad.
+3. **Adjust + flatten** — `QuadCropView` lets the user drag the corners; `PerspectiveWarp` writes a
+   new, perspective-corrected JPEG and `ScanSession.applyCrop` points the page at it. The untouched
+   capture stays in `Page.originalPath`, so a page can be re-cropped later.
+4. **Prepare** — `ImagePreprocessor.prepare(path, rotation, filter)` decodes with `inSampleSize`,
+   applies EXIF + user rotation, downscales to 2200 px and applies the page filter.
+5. **Recognise** — `OcrCoordinator.recognizePage`:
    - `AUTO` → ML Kit when every selected language is Latin (`OcrLanguage.mlKit`), else Tesseract.
-   - `MLKIT` / `TESSERACT` force one engine. Tesseract only ever uses packs that are installed,
-     and throws `MissingLanguagePackException` when nothing usable is on disk (the UI then sends
-     the user to the languages screen).
-4. Results are normalised by `TextUtils.normalizeOcrText`, stored in `ScanSession.results`, and the
-   scan is inserted into SQLite **immediately** (`ReviewActivity.saveScan`) so nothing is lost if
-   the process dies.
+   - `MLKIT` / `TESSERACT` force one engine. Tesseract only ever uses installed packs and throws
+     `MissingLanguagePackException` when nothing usable is on disk.
+   - If Tesseract reports confidence below 75, the page is read again with `MAGIC` and then
+     `BLACK_WHITE`; the most confident result wins.
+6. **Store** — results (text, per-line blocks, confidence, engine, filter) go into
+   `ScanSession.results` and the scan is inserted into SQLite immediately, so nothing is lost if
+   the process dies. `ResultActivity` shows the text and, in overlay mode, the same page image with
+   the boxes drawn on it.
 
 ## 6. Verification status — read this before claiming anything works
 
-Verified for v0.1.0:
+Verified for v0.2.0:
 
-- `:app:assembleRelease` succeeds; APK is signed, `minSdk 24`, `targetSdk 34`, 42 MB.
-- APK contains `assets/tessdata/{eng,fas,ara}.traineddata`, both ABIs of
-  `libtesseract.so` / `libleptonica.so` / `libmlkit_google_ocr_pipeline.so`, and the ML Kit model
-  assets.
-- 17 JVM unit tests pass (`TextUtils`, `DocxWriter`).
+- `:app:assembleRelease` succeeds; APK is signed, `minSdk 24`, `targetSdk 34`, 44 MB.
+- APK contains `assets/tessdata/{eng,fas,ara}.traineddata` (Persian is the 3.2 MB "best" model),
+  both ABIs of `libtesseract.so` / `libleptonica.so` / `libmlkit_google_ocr_pipeline.so`, and the
+  ML Kit model assets.
+- 26 JVM unit tests pass (`TextUtils`, `DocxWriter`, `DocumentDetector`/`Quad`).
+- `DocumentDetector` was additionally checked visually on a synthetic photo (tilted page, uneven
+  lighting, noise): the detected outline matched the page corners.
 
 **Not verified:** nothing has been run on a device or emulator — the build machine has no KVM.
 So the following are *unverified assumptions*, in priority order for the first device test:
@@ -128,8 +150,9 @@ So the following are *unverified assumptions*, in priority order for the first d
 1. ML Kit bundled model initialises without Play Services (it should; if it does not, the
    Tesseract fallback in `OcrCoordinator` covers it).
 2. Tesseract initialises from `filesDir/tesseract` with `fas+eng` and returns sensible Persian text.
-3. CameraX capture, PDF import and the DOCX/TXT export intents behave on a real phone.
-4. `AppCompatDelegate.setApplicationLocales` in `Application.onCreate` switches the UI language
+3. CameraX capture, tap-to-focus, the crop screen and the DOCX/TXT export intents behave on a phone.
+4. Overlay boxes line up with the text on a real photo (Tesseract line boxes in particular).
+5. `AppCompatDelegate.setApplicationLocales` in `Application.onCreate` switches the UI language
    without a restart loop.
 
 ## 7. Roadmap (owner asked for these next)
@@ -138,9 +161,13 @@ So the following are *unverified assumptions*, in priority order for the first d
    `export/PdfWriter.kt` next to `DocxWriter`, wired into `ResultActivity` the same way
    (one `CreateDocument` contract + one button).
 2. **Saved documents / folders** instead of the flat history list — this is the point where
-   `ScanSession` should become persistent.
-3. On-device translation / summarisation, perspective crop, edge detection, batch export,
-   Play Store release.
+   `ScanSession` should become persistent, and it is also what would let overlay mode work for
+   scans reopened from history (today it only works for the session that produced the scan).
+3. **Neural image enhancement** (super-resolution / denoise) before recognition — the owner asked
+   for "a model that enhances the photo and then reads it". v0.2.0 ships the classical version of
+   that idea (`ImageFilter.MAGIC`: illumination division + contrast stretch). A TFLite/ONNX model
+   would need a new dependency, a bundled model file and a runtime check on a device first.
+4. On-device translation / summarisation, batch export, Play Store release.
 
 ## 8. Conventions
 
@@ -156,21 +183,35 @@ So the following are *unverified assumptions*, in priority order for the first d
 
 - **Android's `java.util.zip.ZipOutputStream` has `putNextEntry(ZipEntry)`, not `putEntry`.**
   (`putEntry` exists nowhere; the first compile failed on exactly this.)
-- `PdfRenderer` / `PdfRenderer.Page` are closed explicitly in `PdfUtils` instead of with `use`.
+- **Bump `LanguagePackManager.BUNDLED_VERSION` whenever the assets in `assets/tessdata` change.**
+  Otherwise an upgrade keeps the old file that is already unpacked in `filesDir` — that is how
+  v0.1.0 users would have stayed on the weak Persian model.
+- Cropping writes a **new** file and resets `Page.rotation`; the original capture stays in
+  `Page.originalPath`. Never mutate the file a page points at.
+- Overlay boxes are in normalised coordinates of the image that OCR actually read, so
+  `ResultActivity` must prepare the page with `PageResult.filter` (the filter that was used), not
+  with whatever filter the user has selected now.
 - `TessBaseAPI` is **not** thread safe — keep the mutex in `TesseractOcrEngine`.
 - `TessBaseAPI.init()` may be called again to switch languages, but after `recycle()` the
   instance is dead, hence `api = null` on failure.
-- ML Kit reports no confidence, so `OcrResult.confidence` is `null` for that engine.
-- `tessdata_fast` files from the `main` branch are Tesseract 5 format (traineddata version 24),
-  which matches the Tesseract 5.5.1 inside `tesseract4android-openmp:4.9.0`.
+- `TessBaseAPI.getResultIterator()` must be `delete()`d, and it is wrapped in `runCatching`
+  because a failure there must never break recognition.
+- ML Kit reports no confidence, so `OcrResult.confidence` is `null` for that engine — and the
+  confidence retry in `OcrCoordinator` therefore only applies to Tesseract.
+- `tessdata_fast` and `tessdata_best` files from the `main` branch are Tesseract 5 format
+  (traineddata version 24), which matches the Tesseract 5.5.1 inside
+  `tesseract4android-openmp:4.9.0`.
 - Icons are generated: edit `tools/gen_icons.py` and re-run it rather than hand-editing XML.
+- Unit tests compile against `android.jar`, so `java.awt` / `javax.imageio` are **not** available
+  in `app/src/test`. Anything that needs them (e.g. a visual check of the detector) has to live in
+  a throwaway JVM project outside the repo.
 
-## 10. Release process used for v0.1.0
+## 10. Release process used for v0.2.0
 
 ```bash
 ./gradlew :app:assembleRelease
-gh release create v0.1.0 app/build/outputs/apk/release/app-release.apk \
-   --title "JarScan v0.1.0" --notes "..."
+gh release create v0.2.0 app/build/outputs/apk/release/app-release.apk \
+   --title "JarScan v0.2.0" --notes "..."
 ```
 
 The repository is public: <https://github.com/Daronely/JarScan>. Bump `versionCode` /

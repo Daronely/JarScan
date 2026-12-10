@@ -35,10 +35,4 @@ object FileUtils {
         }.getOrNull()
         return fromResolver ?: uri.lastPathSegment ?: "file"
     }
-
-    fun isPdf(context: Context, uri: Uri): Boolean {
-        val mime = mimeType(context, uri)
-        if (mime == "application/pdf") return true
-        return displayName(context, uri).endsWith(".pdf", ignoreCase = true)
-    }
 }

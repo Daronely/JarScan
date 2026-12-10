@@ -7,7 +7,7 @@
     <string name="action_camera">Camera</string>
     <string name="action_camera_sub">Snap pages</string>
     <string name="action_file">File</string>
-    <string name="action_file_sub">Image or PDF</string>
+    <string name="action_file_sub">Photos &amp; images</string>
     <string name="section_recent">Recent scans</string>
     <string name="see_all">See all</string>
     <string name="empty_history">Nothing scanned yet.\nTake a photo or pick a file to get started.</string>
@@ -37,6 +37,7 @@
     <string name="filter">Filter</string>
     <string name="filter_original">Original</string>
     <string name="filter_enhance">Enhance</string>
+    <string name="filter_magic">Magic clean</string>
     <string name="filter_gray">Grayscale</string>
     <string name="filter_bw">Black &amp; white</string>
     <string name="delete_page">Delete page</string>
@@ -137,4 +138,21 @@
     <string name="error_open_file">Could not open this file</string>
     <string name="error_pdf">Could not read this PDF</string>
     <string name="error_no_camera">No camera found on this device</string>
+
+    <!-- Crop -->
+    <string name="title_crop">Crop page</string>
+    <string name="crop_detecting">Looking for the page…</string>
+    <string name="crop_hint">Drag the corners until they sit on the page edges</string>
+    <string name="crop_none">No page outline found — drag the corners yourself</string>
+    <string name="crop_auto">Auto</string>
+    <string name="crop_full">Whole photo</string>
+    <string name="crop_confirm">Crop</string>
+
+    <!-- Overlay mode -->
+    <string name="mode_text">Text</string>
+    <string name="mode_overlay">On image</string>
+    <string name="overlay_hint">Long press a box to copy that text</string>
+    <string name="overlay_copied">Copied: %1$s</string>
+    <string name="overlay_unavailable">The page images are gone, so only the text is available</string>
+    <string name="page_of">Page %1$d of %2$d</string>
 </resources>
