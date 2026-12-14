@@ -1,22 +1,23 @@
-<div align="center">
+<h1 align="center">JarScan</h1>
 
-# JarScan
+<p align="center">Scan a page on Android, correct the text and export a bilingual Word document.<br />English, Persian and Arabic language packs ship with the app.</p>
 
-**Offline OCR scanner for Android — your text never leaves the device.**
+<p align="center"><a href="https://github.com/Daronely/JarScan/releases/latest">Android 7+</a> &nbsp; · &nbsp; <a href="#recognition">OCR engines</a> &nbsp; · &nbsp; <a href="#build">Build</a> &nbsp; · &nbsp; <a href="app/src/main/java/app/jarscan/export/DocxWriter.kt">Export code</a></p>
 
-[![](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![](https://img.shields.io/badge/Kotlin-1.9-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![](https://img.shields.io/badge/OCR-ML%20Kit%20%2B%20Tesseract-5B4BFF)](#-how-the-ocr-works)
-[![](https://img.shields.io/badge/License-Apache%202.0-blue)](#-license)
+<p align="center"><a href="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"><img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="94" alt="JarScan Android launcher icon" /></a></p>
 
-</div>
+## From photo to document
 
----
+1. Open **Camera** or **File**, then frame the page with the four crop handles.
+2. Review the detected text. Check names, dates and the reading order of mixed scripts before exporting.
+3. Choose **Word** for editable paragraphs or **TXT** for plain UTF-8 text.
 
-## ✨ What it does
+![English and Persian sample paragraphs in a document exported by JarScan](docs/images/word-output.png)
 
-Point the camera at a page, or hand it a photo. JarScan reads the text **on the device**,
-lets you edit it, and gives it back as **TXT** or **Word (.docx)** — or just copies it to the clipboard.
+*Word export sample.* The repository’s Kotlin `DocxWriter` generated this document from bilingual sample text. The image shows the first part of the file rendered in LibreOffice. Each paragraph gets its own writing direction.
+
+<details>
+<summary><b>Camera, cleanup and export features</b></summary>
 
 | | |
 |---|---|
@@ -33,6 +34,10 @@ lets you edit it, and gives it back as **TXT** or **Word (.docx)** — or just c
 | 🗂 **History** | Every scan is saved locally and can be reopened |
 | 🌍 **Languages** | English, Persian and Arabic ship in the app; more are one tap away |
 | 🌙 **Polish** | Material 3, light/dark theme, Persian + English UI |
+
+</details>
+
+<a name="recognition"></a>
 
 ## 🧠 How the OCR works
 
@@ -57,8 +62,7 @@ Accuracy comes from six things working together:
 3. **Clean-up filters** — "magic clean" divides out the lighting gradient, so a shadow across the
    page stops confusing the engine.
 4. **Several reads, one answer** — the highest scoring read wins, not the first one.
-5. **Right-to-left repair** — Tesseract returns Persian and Arabic lines mirrored; they are put
-   back into reading order (measured: character error drops from ~78% to ~11%).
+5. **Right-to-left repair** — The app checks Persian and Arabic lines for reversed text and restores embedded left-to-right runs.
 6. **Learning** — the app remembers which candidate usually wins for a language set and applies
    the word corrections you have made before.
 
@@ -67,8 +71,7 @@ Accuracy comes from six things working together:
 Grab the latest APK from **[Releases](https://github.com/Daronely/JarScan/releases)** and install it
 (Android will ask to allow "install unknown apps" — that is normal for a sideloaded APK).
 
-> The GitHub APK is signed with a **demo key** (see [Signing](#-signing)). It is fine for testing;
-> Google Play builds use a separate release key.
+> The GitHub APK is signed with a **demo key** (see [Signing](#signing)). Treat it as a test build. Use a private signing key for distribution.
 
 ## 🗺 Roadmap
 
@@ -101,7 +104,9 @@ app/src/main/java/app/jarscan/
 The app uses plain Android views + ViewBinding (no Compose, no DI framework, no ORM) on purpose:
 it keeps the build fast and the code easy to follow.
 
-## 🔨 Build it yourself
+<a name="build"></a>
+
+## Build it yourself
 
 Requirements: JDK 17, Android SDK (compileSdk 36, build-tools 36.0.0).
 
@@ -114,7 +119,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 ./gradlew :app:testReleaseUnitTest      # JVM unit tests
 ```
 
-## 🔐 Signing
+## Signing
 
 `keystore/jarscan-demo.jks` (password `jarscan`) is a **throwaway demo key committed to the repo**
 so that the release build is reproducible out of the box. It signs the GitHub APKs only.
